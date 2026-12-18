@@ -435,3 +435,8 @@ footer .container{
     align-items: center;
     justify-content: center;
 }
+.dashboard-table td.no-contacts {
+    text-align: center;
+    color: gray;
+    font-weight: 500;
+}

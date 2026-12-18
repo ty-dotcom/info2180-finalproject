@@ -43,8 +43,8 @@ function formatDateTime(mysqlDate) {
 }
 
 
-function showMessage(text, isError) {
-    const box = document.getElementById('message');
+function showMessage(text, isError, boxId = 'message') {
+    const box = document.getElementById(boxId);
     box.textContent = text;                       
     box.className = 'message ' + (isError ? 'error' : 'success');
 }
@@ -135,22 +135,26 @@ async function switchType() {
 async function addNote(event) {
     event.preventDefault();                       
     const textarea = document.getElementById('note-comment');
+    const button = document.querySelector('#note-form button[type="submit"]');
     const comment = textarea.value.trim();
 
     
     if (comment === '') {
-        showMessage('Please enter a note before saving.', true);
+        showMessage('Please enter a note before saving.', true, 'note-message');
         return;
     }
 
+    button.disabled = true;
     try {
         const data = await postJSON('add_note', { id: contactId, comment: comment });
         textarea.value = '';
-        showMessage(data.message, false);
-        loadNotes();                              
+        showMessage(data.message, false, 'note-message');
+        await loadNotes();                              
         loadContact();                            
     } catch (err) {
-        showMessage(err.message, true);
+        showMessage(err.message, true, 'note-message');
+    } finally {
+        button.disabled = false;
     }
 }
 

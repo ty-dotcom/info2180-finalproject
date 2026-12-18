@@ -16,7 +16,7 @@ function assignFilters(){
 
 function getFilter(){
     const activeBtn = document.querySelector('.is-active');
-    let filter = activeBtn.innerHTML;
+    let filter = activeBtn.dataset.filter;
     return filter;
 }
 

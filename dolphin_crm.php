@@ -56,17 +56,24 @@ if ($context == 'users'){
 </table>
   <?php
 }elseif ($context == 'contacts'){
-  $filter = isset($_GET['filter']) ? trim($_GET['filter']) : '';
-  if ($filter !== 'All'){
-    if ($filter === 'Sales Leads' || $filter === 'Support'){
-        $stmt = $conn->query("SELECT * FROM `contacts` WHERE type LIKE '%$filter%'");
-    }else{
-        // Session stuff
-        $stmt = $conn->query("SELECT * FROM `contacts` WHERE type LIKE '%$filter%'");
-    }
-  }else{
-    $stmt = $conn->query("SELECT * FROM `contacts`");
+  require_login();
+  $filter = isset($_GET['filter']) ? trim($_GET['filter']) : 'all';
+  $sql = "SELECT * FROM `contacts`";
+  $params = [];
+
+  if ($filter === 'sales'){
+      $sql .= " WHERE type = :type";
+      $params[':type'] = 'Sales Lead';
+  }elseif ($filter === 'support'){
+      $sql .= " WHERE type = :type";
+      $params[':type'] = 'Support';
+  }elseif ($filter === 'assigned'){
+      $sql .= " WHERE assigned_to = :uid";
+      $params[':uid'] = (int) $_SESSION['user_id'];
   }
+
+  $stmt = $conn->prepare($sql);
+  $stmt->execute($params);
   $results = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
   ?>
@@ -81,6 +88,9 @@ if ($context == 'users'){
         </tr>
     </thead>
     <tbody>
+        <?php if (count($results) === 0): ?>
+        <tr><td colspan="5" class="no-contacts">No contacts found for this filter.</td></tr>
+        <?php endif; ?>
         <?php foreach ($results as $row): ?>
         <tr>
         <td><a href="view_contact.html?id=<?= urlencode($row['id']) ?>"><?= htmlspecialchars($row['title']) ?>. <?= htmlspecialchars($row['firstname']) ?> <?= htmlspecialchars($row['lastname']) ?></a></td>
@@ -253,7 +263,8 @@ if ($context === 'add_note'){
     $data    = read_json_body();
 
     $id      = filter_var($data['id'] ?? '', FILTER_VALIDATE_INT);
-    $comment = trim($data['comment'] ?? '');
+    $comment = is_string($data['comment'] ?? null) ? trim($data['comment']) : '';
+    $comment = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $comment);
 
     if (!$id){
         json_response(400, ["status" => "error", "message" => "Invalid contact id"]);
@@ -263,6 +274,12 @@ if ($context === 'add_note'){
     }
     if (mb_strlen($comment) > 2000){
         json_response(400, ["status" => "error", "message" => "Note is too long (max 2000 characters)"]);
+    }
+
+    $check = $conn->prepare("SELECT id FROM contacts WHERE id = :id");
+    $check->execute([':id' => $id]);
+    if (!$check->fetch()){
+        json_response(404, ["status" => "error", "message" => "Contact not found"]);
     }
 
     try{
@@ -281,7 +298,3 @@ if ($context === 'add_note'){
         json_response(500, ["status" => "error", "message" => "Could not save the note"]);
     }
 }
-
-
-
-

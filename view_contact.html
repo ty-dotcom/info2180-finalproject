@@ -5,6 +5,7 @@
 		<title>Dolphin CRM - Contact</title>
 		<link href="dolphin_crm.css" type="text/css" rel="stylesheet" />
 		<link href="view_contact.css" type="text/css" rel="stylesheet" />
+		<script src="auth_guard.js" type="text/javascript"></script>
 		<script src="view_contact.js" type="text/javascript" defer></script>
 	</head>
 
@@ -28,7 +29,7 @@
                     <img src="images/users.png" alt="Users Icon"/>
                     Users
                 </a>
-                <a href="login.html">
+                <a href="logout.php">
                     <img src="images/logout.png" alt="A Logout Icon"/>
                     Logout
                 </a>
@@ -62,7 +63,8 @@
 
                     <form id="note-form">
                         <label for="note-comment" id="note-heading">Add a note</label>
-                        <textarea id="note-comment" rows="4" maxlength="2000" placeholder="Enter details here"></textarea>
+                        <textarea id="note-comment" name="comment" rows="4" maxlength="2000" placeholder="Enter details here" required></textarea>
+                        <div id="note-message" class="message" role="alert"></div>
                         <button type="submit" class="action-btn add-note">Add Note</button>
                     </form>
                 </div>
