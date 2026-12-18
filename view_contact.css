@@ -1,0 +1,24 @@
+.main-heading { display: flex; justify-content: space-between; align-items: flex-start; }
+.contact-meta { margin: 2px 0; font-size: 0.8rem; color: #6b7280; }
+.contact-actions { display: flex; gap: 10px; }
+
+.action-btn { border: none; border-radius: 6px; padding: 8px 14px; font-weight: 600; cursor: pointer; }
+.action-btn.assign { background: #22c55e; color: #fff; }
+.action-btn.switch { background: #facc15; color: #1f2937; }
+.action-btn.add-note { background: #4f46e5; color: #fff; align-self: flex-end; }
+
+.message { display: none; margin: 10px 0; padding: 10px 14px; border-radius: 6px; }
+.message.success { display: block; background: #dcfce7; color: #166534; }
+.message.error { display: block; background: #fee2e2; color: #991b1b; }
+
+.box.details { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 20px; margin-bottom: 20px; }
+.detail { display: flex; flex-direction: column; }
+.detail .label { font-size: 0.8rem; color: #6b7280; }
+
+.box.notes { padding: 20px; }
+.note { margin-bottom: 18px; }
+.note p { margin: 4px 0; }
+.note small { color: #6b7280; }
+
+#note-form { display: flex; flex-direction: column; gap: 8px; margin-top: 20px; }
+#note-form textarea { width: 100%; box-sizing: border-box; resize: vertical; padding: 8px; }

@@ -1,10 +1,32 @@
 <?php
+require_once 'session.php'; 
 $host = 'localhost';
 $username = 'project_admin';
 $password = 'password123';
 $dbname = 'dolphin_crm';
 
 $conn = new PDO("mysql:host=$host;dbname=$dbname;charset=utf8mb4", $username, $password);
+                                       
+$conn->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION); 
+
+function json_response($code, $payload){
+    http_response_code($code);
+    header("Content-Type: application/json");
+    echo json_encode($payload);
+    exit;
+}
+
+function read_json_body(){
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST'){
+        json_response(405, ["status" => "error", "message" => "Method not allowed"]);
+    }
+    $data = json_decode(file_get_contents('php://input'), true);
+    if (!is_array($data)){
+        json_response(400, ["status" => "error", "message" => "Invalid data"]);
+    }
+    return $data;
+}
+
 $context = isset($_GET['context']) ? trim($_GET['context']) : '';
 
 if ($context == 'users'){
@@ -31,6 +53,7 @@ if ($context == 'users'){
         </tr>
     <?php endforeach; ?>
     </tbody>
+</table>
   <?php
 }elseif ($context == 'contacts'){
   $filter = isset($_GET['filter']) ? trim($_GET['filter']) : '';
@@ -60,10 +83,10 @@ if ($context == 'users'){
     <tbody>
         <?php foreach ($results as $row): ?>
         <tr>
-        <td><?= htmlspecialchars($row['title'])?>. <?=htmlspecialchars($row['firstname'])?> <?= htmlspecialchars($row['lastname'])?></td>
+        <td><a href="view_contact.html?id=<?= urlencode($row['id']) ?>"><?= htmlspecialchars($row['title']) ?>. <?= htmlspecialchars($row['firstname']) ?> <?= htmlspecialchars($row['lastname']) ?></a></td>
         <td><?= htmlspecialchars($row['email'])?></td>
         <td><?= htmlspecialchars($row['company'])?></td>
-        <?php if (htmlspecialchars($row['type']) === 'Sales Leads'): ?>
+        <?php if ($row['type'] === 'Sales Lead'): ?>
             <td><span class='type sales'><?= htmlspecialchars($row['type'])?></span></td>
         <?php else: ?>
             <td><span class='type'><?= htmlspecialchars($row['type'])?></span></td>
@@ -71,6 +94,8 @@ if ($context == 'users'){
         <td><a href="view_contact.html?id=<?= urlencode($row['id']) ?>" class="view_contacts">View</a></td>
         </tr>
     <?php endforeach; ?>
+    </tbody>
+  </table>
   <?php
 }elseif($context === 'add_user'){
     header("Content-Type: application/json");
@@ -124,7 +149,7 @@ if ($context == 'users'){
         $stmt = $conn->prepare("INSERT INTO `users` (firstname, lastname, password, email, Role) VALUES (:firstname, :lastname, :password, :email, :Role)");
         $stmt->bindParam(':firstname', $firstname);
         $stmt->bindParam(':lastname', $lastname);
-        $stmt->bindParam(':password', $password);
+        $stmt->bindParam(':password', $hashed);
         $stmt->bindParam(':email', $email);
         $stmt->bindParam(':Role', $role);
 
@@ -139,6 +164,122 @@ if ($context == 'users'){
     }
 
     
+}
+
+if ($context === 'contact_details'){
+    require_login();
+    
+    $id = filter_var($_GET['id'] ?? '', FILTER_VALIDATE_INT); 
+    if (!$id){
+        json_response(400, ["status" => "error", "message" => "Invalid contact id"]);
+    }
+
+    // LEFT JOIN users twice: once for who created it, once for who it's assigned to.
+    $stmt = $conn->prepare(
+        "SELECT c.id, c.title, c.firstname, c.lastname, c.email, c.telephone, c.company,
+                c.type, c.created_at, c.updated_at,
+                CONCAT(cb.firstname, ' ', cb.lastname) AS created_by_name,
+                CONCAT(au.firstname, ' ', au.lastname) AS assigned_to_name
+         FROM contacts c
+         LEFT JOIN users cb ON cb.id = c.created_by
+         LEFT JOIN users au ON au.id = c.assigned_to
+         WHERE c.id = :id"
+    );
+    $stmt->execute([':id' => $id]);
+    $contact = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if (!$contact){
+        json_response(404, ["status" => "error", "message" => "Contact not found"]);
+    }
+    json_response(200, ["status" => "success", "contact" => $contact]);
+}
+
+if ($context === 'get_notes'){
+    require_login();
+    $id = filter_var($_GET['id'] ?? '', FILTER_VALIDATE_INT);
+    if (!$id){
+        json_response(400, ["status" => "error", "message" => "Invalid contact id"]);
+    }
+
+    $stmt = $conn->prepare(
+        "SELECT n.comment, n.created_at, CONCAT(u.firstname, ' ', u.lastname) AS author
+         FROM notes n
+         LEFT JOIN users u ON u.id = n.created_by
+         WHERE n.contact_id = :id
+         ORDER BY n.created_at ASC, n.id ASC"
+    );
+    $stmt->execute([':id' => $id]);
+    json_response(200, ["status" => "success", "notes" => $stmt->fetchAll(PDO::FETCH_ASSOC)]);
+}
+
+if ($context === 'assign_to_me'){
+    require_login();
+    $uid  = (int) $_SESSION['user_id'];
+    $data = read_json_body();
+    
+    $id   = filter_var($data['id'] ?? '', FILTER_VALIDATE_INT);
+    if (!$id){
+        json_response(400, ["status" => "error", "message" => "Invalid contact id"]);
+    }
+
+    // The user id comes from the SESSION
+    $stmt = $conn->prepare("UPDATE contacts SET assigned_to = :uid, updated_at = NOW() WHERE id = :id");
+    $stmt->execute([':uid' => $uid, ':id' => $id]);
+    json_response(200, ["status" => "success", "message" => "Contact assigned to you"]);
+}
+
+
+if ($context === 'switch_type'){
+    require_login();
+    $data = read_json_body();
+    $id   = filter_var($data['id'] ?? '', FILTER_VALIDATE_INT);
+    if (!$id){
+        json_response(400, ["status" => "error", "message" => "Invalid contact id"]);
+    }
+
+
+    $stmt = $conn->prepare(
+        "UPDATE contacts
+         SET type = IF(type = 'Sales Lead', 'Support', 'Sales Lead'), updated_at = NOW()
+         WHERE id = :id"
+    );
+    $stmt->execute([':id' => $id]);
+    json_response(200, ["status" => "success", "message" => "Contact type switched"]);
+}
+
+if ($context === 'add_note'){
+    require_login();
+    $uid     = (int) $_SESSION['user_id'];
+    $data    = read_json_body();
+
+    $id      = filter_var($data['id'] ?? '', FILTER_VALIDATE_INT);
+    $comment = trim($data['comment'] ?? '');
+
+    if (!$id){
+        json_response(400, ["status" => "error", "message" => "Invalid contact id"]);
+    }
+    if ($comment === ''){
+        json_response(400, ["status" => "error", "message" => "Note cannot be empty"]);
+    }
+    if (mb_strlen($comment) > 2000){
+        json_response(400, ["status" => "error", "message" => "Note is too long (max 2000 characters)"]);
+    }
+
+    try{
+        
+        $conn->beginTransaction();
+        $stmt = $conn->prepare("INSERT INTO notes (contact_id, comment, created_by) VALUES (:cid, :comment, :uid)");
+        $stmt->execute([':cid' => $id, ':comment' => $comment, ':uid' => $uid]);
+
+        $stmt = $conn->prepare("UPDATE contacts SET updated_at = NOW() WHERE id = :id");
+        $stmt->execute([':id' => $id]);
+        $conn->commit();
+
+        json_response(200, ["status" => "success", "message" => "Note added"]);
+    } catch (PDOException $e){
+        $conn->rollBack();
+        json_response(500, ["status" => "error", "message" => "Could not save the note"]);
+    }
 }
 
 
