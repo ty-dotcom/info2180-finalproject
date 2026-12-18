@@ -13,8 +13,9 @@ CREATE TABLE `Users` (
   `created_at` datetime NOT NULL default current_timestamp
 );
 
-INSERT INTO `Users` (id, password, email, Role)
-VALUES (1, SHA2('password123', 256), 'admin@project2.com', 'Admin');
+
+INSERT INTO `Users` (id, firstname, lastname, password, email, Role)
+VALUES (1, 'Admin', 'User', '$2y$10$26pg4ApUFC1EeZ.o.5lErefDW5hW2GFh3.vjQp49WvA1xZ2HcSZKu', 'admin@project2.com', 'Admin');
 
 
 DROP TABLE IF EXISTS `Contacts`;
@@ -43,6 +44,9 @@ CREATE TABLE `Notes` (
 );
 
 
+CREATE USER IF NOT EXISTS 'project_admin'@'localhost' IDENTIFIED BY 'password123';
+GRANT ALL PRIVILEGES ON dolphin_crm.* TO 'project_admin'@'localhost';
+FLUSH PRIVILEGES;
 
 
 
