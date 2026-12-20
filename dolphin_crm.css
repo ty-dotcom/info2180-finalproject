@@ -440,3 +440,29 @@ footer .container{
     color: gray;
     font-weight: 500;
 }
+
+.newContact .title-input{
+    margin-bottom: 10px;
+}
+
+.newContact .title-input select{
+    align-self: flex-start;
+    min-width: 100px;
+}
+
+.newContact .input-groups{
+    grid-template-rows: none;
+}
+
+.newContact .results.success{
+    color: green;
+}
+
+.newContact .results.error{
+    color: red;
+}
+
+.newContact .saveUserBtn:disabled{
+    opacity: 0.6;
+    cursor: default;
+}
