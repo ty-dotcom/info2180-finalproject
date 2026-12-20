@@ -354,6 +354,19 @@ thead{
     gap: 10px;
 }
 
+.newUser .results.success{
+    color: green;
+}
+
+.newUser .results.error{
+    color: red;
+}
+
+.newUser .saveUserBtn:disabled{
+    opacity: 0.6;
+    cursor: default;
+}
+
 .input-groups{
     display: grid;
     grid-template-columns: 1fr 1fr;

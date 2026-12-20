@@ -15,39 +15,45 @@ function submitFormData(){
     })
 }
 
+function showResult(message, isError){
+    const container = document.querySelector('.results');
+    container.classList.remove('success');
+    container.classList.remove('error');
+    container.classList.add(isError ? 'error' : 'success');
+    container.textContent = message;
+}
+
 function addNewUser(user){
     const url = `dolphin_crm.php?context=add_user`;
-    const container = document.querySelector('.results');
-    if (container.classList.contains('success') || container.classList.contains('error')){
-        container.classList.remove('success');
-        container.classList.remove('error');
-    };
+    const form = document.querySelector('form');
+    const button = document.querySelector('.saveUserBtn');
+    button.disabled = true;
+    
     fetch(url, {
         method: 'POST',
         headers: {'Content-Type':'application/json'},
         body: JSON.stringify(user)
     })
         .then(res => {
-            if (!res.ok){
-                            console.log(res)
-
-                throw new Error("Fail to add User.");
-            }
-            return res.text();
-        })
-        .then(text => {
-            console.log(text)
-            return JSON.parse(text);
+            return res.json().then(result => {
+                if (!res.ok){
+                    throw new Error(result.message);
+                }
+                return result;
+            });
         })
         .then((result) => {
-            container.classList.add('success');
-            container.innerHTML = result.message;
+            form.reset();
+            showResult(result.message, false);
         })
         .catch((err) => {
-            container.classList.add('error');
-            container.innerHTML = err.message;
+            showResult(err.message, true);
+        })
+        .finally(() => {
+            button.disabled = false;
         });
 }
+
 
 window.onload = function(){
     submitFormData();
