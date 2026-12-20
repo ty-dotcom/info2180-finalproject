@@ -298,3 +298,79 @@ if ($context === 'add_note'){
         json_response(500, ["status" => "error", "message" => "Could not save the note"]);
     }
 }
+
+if ($context === 'user_options'){
+    require_login();
+    $stmt = $conn->query("SELECT id, firstname, lastname FROM users ORDER BY firstname, lastname");
+    json_response(200, ["status" => "success", "users" => $stmt->fetchAll(PDO::FETCH_ASSOC)]);
+}
+
+if ($context === 'add_contact'){
+    require_login();
+    $uid  = (int) $_SESSION['user_id'];
+    $data = read_json_body();
+
+    $fields  = ['title', 'firstname', 'lastname', 'email', 'telephone', 'company', 'type'];
+    $contact = [];
+    foreach ($fields as $field){
+        $value = is_string($data[$field] ?? null) ? $data[$field] : '';
+        $value = strip_tags($value);
+        $value = preg_replace('/[\x00-\x1F\x7F]/', '', $value);
+        $contact[$field] = trim($value);
+    }
+    $assigned_to = filter_var($data['assigned_to'] ?? '', FILTER_VALIDATE_INT);
+
+    foreach ($fields as $field){
+        if ($contact[$field] === ''){
+            json_response(400, ["status" => "error", "message" => "All fields must be completed"]);
+        }
+    }
+    if (!in_array($contact['title'], ['Mr', 'Mrs', 'Ms', 'Dr', 'Prof'], true)){
+        json_response(400, ["status" => "error", "message" => "Invalid title"]);
+    }
+    if (!preg_match("/^[\p{L}\s'.\-]{1,100}$/u", $contact['firstname']) || !preg_match("/^[\p{L}\s'.\-]{1,100}$/u", $contact['lastname'])){
+        json_response(400, ["status" => "error", "message" => "Names can only contain letters, spaces, hyphens and apostrophes"]);
+    }
+    if (!filter_var($contact['email'], FILTER_VALIDATE_EMAIL) || strlen($contact['email']) > 225){
+        json_response(400, ["status" => "error", "message" => "Invalid email address"]);
+    }
+    if (!preg_match('/^\+?[0-9\s\-()]{7,20}$/', $contact['telephone']) || preg_match_all('/\d/', $contact['telephone']) < 7){
+        json_response(400, ["status" => "error", "message" => "Invalid telephone number"]);
+    }
+    if (mb_strlen($contact['company']) > 225){
+        json_response(400, ["status" => "error", "message" => "Company name is too long"]);
+    }
+    if (!in_array($contact['type'], ['Sales Lead', 'Support'], true)){
+        json_response(400, ["status" => "error", "message" => "Invalid contact type"]);
+    }
+    if (!$assigned_to){
+        json_response(400, ["status" => "error", "message" => "Please choose who the contact is assigned to"]);
+    }
+
+    $check = $conn->prepare("SELECT id FROM users WHERE id = :id");
+    $check->execute([':id' => $assigned_to]);
+    if (!$check->fetch()){
+        json_response(400, ["status" => "error", "message" => "The selected user does not exist"]);
+    }
+
+    try{
+        $stmt = $conn->prepare(
+            "INSERT INTO contacts (title, firstname, lastname, email, telephone, company, type, assigned_to, created_by, created_at, updated_at)
+             VALUES (:title, :firstname, :lastname, :email, :telephone, :company, :type, :assigned_to, :created_by, NOW(), NOW())"
+        );
+        $stmt->execute([
+            ':title'       => $contact['title'],
+            ':firstname'   => $contact['firstname'],
+            ':lastname'    => $contact['lastname'],
+            ':email'       => $contact['email'],
+            ':telephone'   => $contact['telephone'],
+            ':company'     => $contact['company'],
+            ':type'        => $contact['type'],
+            ':assigned_to' => $assigned_to,
+            ':created_by'  => $uid
+        ]);
+        json_response(200, ["status" => "success", "message" => "Contact added successfully!"]);
+    } catch (PDOException $e){
+        json_response(500, ["status" => "error", "message" => "Could not save the contact"]);
+    }
+}
